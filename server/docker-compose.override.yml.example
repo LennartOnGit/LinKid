@@ -1,0 +1,30 @@
+# Optional override for running LinKid behind your own host-level reverse
+# proxy (Apache, nginx, etc.) instead of the bundled Caddy service.
+#
+# Usage:
+#   cp docker-compose.override.yml.example docker-compose.override.yml
+#   # In .env, comment out: COMPOSE_PROFILES=caddy
+#   docker compose up -d
+#
+# Effect:
+#   - Caddy stays down (its `profiles: [caddy]` keeps it off when the profile
+#     isn't selected).
+#   - The app container binds to 127.0.0.1:8080 on the host so your reverse
+#     proxy can reach it over loopback. Adjust the host IP if you want to
+#     bind to a different interface (e.g. 0.0.0.0 for direct exposure — only
+#     do this if you really know what you're doing).
+#
+# See proxy/apache/README.md for an example Apache vhost that proxies to
+# 127.0.0.1:8080 with TLS termination and optional source-IP allowlist.
+
+services:
+  app:
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      # docker-proxy forwards the loopback connection into the container, so
+      # uvicorn's TCP peer is the bridge gateway, not 127.0.0.1. Trust the
+      # private Docker bridge range so Apache's X-Forwarded-* headers are
+      # honored. The port is bound loopback-only above, so this is not a public
+      # exposure.
+      FORWARDED_ALLOW_IPS: "172.16.0.0/12"

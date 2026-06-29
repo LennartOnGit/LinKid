@@ -1,0 +1,16 @@
+{
+  "name": "linkid-web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "LinKid front-end build (esbuild). Bundles static/*.jsx into static/app.bundle.js. React/ReactDOM are self-hosted globals (static/vendor), not loaded from a CDN.",
+  "scripts": {
+    "build": "esbuild static/entry.jsx --bundle --format=iife --jsx=transform --target=safari14 --minify --legal-comments=none --outfile=static/app.bundle.js",
+    "watch": "esbuild static/entry.jsx --bundle --format=iife --jsx=transform --target=safari14 --sourcemap --watch --outfile=static/app.bundle.js",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.0",
+    "vitest": "^2.1.0"
+  }
+}

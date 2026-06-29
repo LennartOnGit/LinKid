@@ -1,0 +1,33 @@
+# LinKid reverse proxy.
+#
+# Caddy listens on :80 / :443 and proxies HTTP + WebSocket traffic to the
+# linkid-app container on its internal port. TLS certificates are minted
+# automatically via Let's Encrypt for $PUBLIC_HOSTNAME on first request.
+#
+# Override the hostname via the PUBLIC_HOSTNAME variable in server/.env.
+# For local-only testing without ACME, set PUBLIC_HOSTNAME=localhost — Caddy
+# falls back to an internal self-signed cert.
+
+{$PUBLIC_HOSTNAME} {
+	encode zstd gzip
+	# Edge upload-size limit. Set LINKID_MAX_UPLOAD in .env. Use base-2 units
+	# (MiB) to match the app's MAX_UPLOAD_BYTES: Caddy parses "MB" as base-10
+	# (1,000,000). Keep this >= MAX_UPLOAD_BYTES so the edge never rejects a
+	# valid upload.
+	request_body {
+		max_size {$LINKID_MAX_UPLOAD:256MiB}
+	}
+	# Security headers at the edge, covering proxy-generated responses (e.g. a
+	# 413 from request_body, a 502 if the app is down) that never reach the app
+	# middleware. CSP is left to the app — it's per-route and nonce-based.
+	header {
+		Strict-Transport-Security "max-age=63072000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+	# NOTE: Caddy's access log is off by default. If you enable it, scrub the
+	# query string — a token can ride `?dt=`/`?token=` and would be logged.
+	reverse_proxy app:8080
+}

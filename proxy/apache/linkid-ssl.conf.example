@@ -1,0 +1,85 @@
+# LinKid HTTPS vhost (port 443).
+#
+# Reverse-proxies to the FastAPI container on 127.0.0.1:8080 with TLS
+# termination by Apache. WebSocket upgrade for /ws via mod_proxy_wstunnel.
+#
+# Before enabling, replace:
+#   __PUBLIC_HOSTNAME__  with your hostname (e.g. linkid.example.com)
+#   __CERT_DIR__         with the Let's Encrypt cert directory
+#                        (typically /etc/letsencrypt/live/<hostname>/)
+#
+# Required Apache modules: mod_ssl, mod_proxy, mod_proxy_http,
+# mod_proxy_wstunnel, mod_rewrite, mod_headers.
+#
+# Required app container config: linkid-app must expose 127.0.0.1:8080 on the
+# host. Use server/docker-compose.override.yml.example for that. Disable the
+# bundled Caddy service (comment out COMPOSE_PROFILES=caddy in .env).
+
+<IfModule mod_ssl.c>
+<VirtualHost *:443>
+    ServerName __PUBLIC_HOSTNAME__
+
+    SSLEngine on
+    SSLCertificateFile    __CERT_DIR__/fullchain.pem
+    SSLCertificateKeyFile __CERT_DIR__/privkey.pem
+
+    # ----------------------------------------------------------------------
+    # OPTIONAL: restrict access by source IP. By default the vhost serves
+    # the public internet. Uncomment the block below to limit access to a
+    # LAN/VPN subnet (useful if you only want family devices to reach the
+    # kiosk, leaving Let's Encrypt's ACME challenge endpoint exempt).
+    # Adjust the subnets to match YOUR LAN and VPN.
+    # ----------------------------------------------------------------------
+    # <Location "/">
+    #     Require ip 10.0.0.0/8
+    #     Require ip 192.168.0.0/16
+    # </Location>
+
+    # ACME challenge endpoint stays open to the public so cert renewals work
+    # even if the catch-all Location above is restrictive.
+    Alias "/.well-known/acme-challenge/" "/var/www/letsencrypt/.well-known/acme-challenge/"
+    <Directory "/var/www/letsencrypt/.well-known/acme-challenge/">
+        Options None
+        AllowOverride None
+        Require all granted
+    </Directory>
+
+    # WebSocket upgrade for /ws — must precede the catch-all ProxyPass.
+    ProxyPass        "/ws" "ws://127.0.0.1:8080/ws" upgrade=WebSocket
+    ProxyPassReverse "/ws" "ws://127.0.0.1:8080/ws"
+
+    # Everything else goes to the FastAPI container.
+    ProxyPass        "/" "http://127.0.0.1:8080/"
+    ProxyPassReverse "/" "http://127.0.0.1:8080/"
+
+    # Send the original host + scheme so uvicorn's --proxy-headers picks them up.
+    ProxyPreserveHost On
+    RequestHeader set X-Forwarded-Proto "https"
+    # Strip client-supplied X-Forwarded-* before proxying so a request can't
+    # spoof its source/host; mod_proxy then appends only the real peer.
+    RequestHeader unset X-Forwarded-For
+    RequestHeader unset X-Forwarded-Host
+    ProxyTimeout 3600
+
+    # Security headers at the edge, also covering Apache-generated error pages
+    # (`always` applies them to error responses). CSP is left to the app
+    # (nonce-based, per-route). Requires mod_headers.
+    Header always set Strict-Transport-Security "max-age=63072000"
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "DENY"
+    Header always set Referrer-Policy "no-referrer"
+
+    # ----------------------------------------------------------------------
+    # Access-log query-string scrubbing.
+    #
+    # Media URLs and the WebSocket handshake carry a per-device token as a
+    # `?dt=...` query parameter (an <img>/<video>/WS can't send an Authorization
+    # header). This format logs the path only (%U) instead of the full request
+    # line (%r), keeping the token out of the log.
+    # ----------------------------------------------------------------------
+    LogFormat "%h %l %u %t \"%m %U %H\" %>s %b \"%{Referer}i\" \"%{User-Agent}i\"" linkid_scrubbed
+
+    ErrorLog ${APACHE_LOG_DIR}/linkid_ssl_error.log
+    CustomLog ${APACHE_LOG_DIR}/linkid_ssl_access.log linkid_scrubbed
+</VirtualHost>
+</IfModule>

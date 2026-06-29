@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Run admin commands against the linkid-app container. Defaults to local
+# docker exec; set LINKID_HOST to run on a remote host via SSH.
+#
+# Examples:
+#   bin/linkid-admin list
+#   bin/linkid-admin delete-recent 5
+#   bin/linkid-admin cap-set 500            # 500 MB
+#   bin/linkid-admin cap-get
+#   bin/linkid-admin purge --yes        # --yes required (docker exec is non-TTY)
+#   bin/linkid-admin purge --dry-run    # report count, delete nothing
+#   bin/linkid-admin backup             # VACUUM DB into /data/backups/ (media NOT included)
+#   bin/linkid-admin backup /data/backups/manual.sqlite
+#   bin/linkid-admin evict
+#   LINKID_HOST=my-server bin/linkid-admin list
+#
+# Sudo handling:
+#   Local mode defaults sudo OFF; remote (LINKID_HOST) mode defaults sudo ON
+#   (most deploy hosts need it). Override in either mode with LINKID_SUDO
+#   (case-insensitive):
+#     LINKID_SUDO=1|true|yes|on   # use sudo
+#     LINKID_SUDO=0|false|no|off  # never use sudo
+#     (anything else / unset)     # fall back to the per-mode default above
+set -euo pipefail
+
+# LINKID_SUDO truthiness, shared by local and remote modes. Lowercase, compare
+# against a fixed set (1/true/yes/on); the per-mode default is passed in as $2.
+sudo_enabled() {
+  local val default
+  val="$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')"
+  default="$2"
+  [[ -z "$val" ]] && val="$default"
+  case "$val" in
+    1|true|yes|on) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+use_sudo() {
+  # Local mode: defaults OFF.
+  sudo_enabled "${LINKID_SUDO:-}" "0"
+}
+
+if [[ -n "${LINKID_HOST:-}" ]]; then
+  # Remote mode. sudo defaults ON; override with LINKID_SUDO=0 if the remote
+  # user is in the docker group.
+  #
+  # ssh feeds everything after the host to the remote login shell, which
+  # word-splits and glob-expands it again. printf %q-quote each arg so a label
+  # like "Mom's iPad" or an arg with spaces/globs survives exactly as typed.
+  remote_args=""
+  for arg in "$@"; do
+    remote_args+=" $(printf '%q' "$arg")"
+  done
+  if sudo_enabled "${LINKID_SUDO:-}" "1"; then
+    exec ssh "$LINKID_HOST" "sudo docker exec linkid-app python3 -m app.admin${remote_args}"
+  fi
+  exec ssh "$LINKID_HOST" "docker exec linkid-app python3 -m app.admin${remote_args}"
+fi
+
+# Local mode.
+if ! command -v docker >/dev/null 2>&1; then
+  echo "ERROR: 'docker' not found on PATH. Install Docker or check your shell." >&2
+  exit 127
+fi
+
+if use_sudo; then
+  exec sudo docker exec linkid-app python3 -m app.admin "$@"
+fi
+
+# Capture docker's real exit code and propagate it.
+rc=0
+docker exec linkid-app python3 -m app.admin "$@" || rc=$?
+if [[ "$rc" -ne 0 ]]; then
+  echo >&2
+  echo "linkid-admin: 'docker exec' failed (exit $rc). Common causes:" >&2
+  echo "  - Docker daemon not running          -> start Docker" >&2
+  echo "  - 'docker' needs elevated perms       -> retry with: LINKID_SUDO=1 $0 $*" >&2
+  echo "  - Container not up / wrong name        -> check: docker ps | grep linkid-app" >&2
+  exit "$rc"
+fi

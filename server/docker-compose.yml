@@ -1,0 +1,107 @@
+services:
+  app:
+    build:
+      context: .
+      args:
+        # Build stamp for cache-busting + the PWA auto-reload check. Supply the
+        # git SHA; empty falls back to a process-start timestamp in app/version.py.
+        LINKID_BUILD_VERSION: ${LINKID_BUILD_VERSION:-}
+    container_name: linkid-app
+    env_file: .env
+    # Bound memory so a burst of large uploads can't OOM the host. Pair with
+    # MAX_UPLOAD_BYTES (app) and request_body max_size (Caddyfile).
+    mem_limit: 512m
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - linkid_data:/data
+    expose:
+      - "8080"
+    # Readiness probe on the liveness endpoint. The slim image has no curl/wget,
+    # so use Python's urllib. Lets Caddy gate on service_healthy.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3).status == 200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+    depends_on:
+      - coturn
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: linkid-caddy
+    profiles: [caddy]
+    # Caddy gets only the hostname + edge upload limit, never the app secrets in
+    # the shared .env.
+    environment:
+      PUBLIC_HOSTNAME: ${PUBLIC_HOSTNAME}
+      # Edge upload-size limit. Use base-2 units (MiB) to match MAX_UPLOAD_BYTES
+      # (app/config.py) and keep this >= it so the edge never rejects a body the
+      # app would accept. Keep it under the app container's mem_limit too.
+      LINKID_MAX_UPLOAD: ${LINKID_MAX_UPLOAD:-256MiB}
+    mem_limit: 128m
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+
+  coturn:
+    image: coturn/coturn:4.6
+    container_name: linkid-coturn
+    network_mode: host
+    # coturn is the most network-exposed service (host networking): deny
+    # privilege escalation and drop all capabilities except NET_BIND_SERVICE,
+    # which it needs to bind the privileged TURN port 3478.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    volumes:
+      - ./coturn/turnserver.conf:/etc/coturn/turnserver.conf:ro
+    # coturn gets only these three values, never the app secrets. The entrypoint
+    # appends them to a root-only config copy in /tmp and starts coturn with
+    # `-c`, so the static-auth-secret never lands on the command line (which
+    # `ps` would expose to every host user). (`$$` keeps the expansion in the
+    # container shell, not in compose.)
+    environment:
+      COTURN_STATIC_AUTH_SECRET: ${COTURN_STATIC_AUTH_SECRET}
+      COTURN_HOST: ${COTURN_HOST}
+      COTURN_REALM: ${COTURN_REALM:-linkid.lan}
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -eu
+        # set -u catches unset vars; these guards also reject a set-but-empty
+        # secret/host (e.g. a blank line in .env) so it fails hard instead of
+        # starting with broken/weak TURN auth.
+        : "$${COTURN_STATIC_AUTH_SECRET:?COTURN_STATIC_AUTH_SECRET must be set and non-empty}"
+        : "$${COTURN_HOST:?COTURN_HOST must be set and non-empty}"
+        conf=/tmp/turnserver.conf
+        cp /etc/coturn/turnserver.conf "$$conf"
+        {
+          echo "static-auth-secret=$${COTURN_STATIC_AUTH_SECRET}"
+          echo "external-ip=$${COTURN_HOST}"
+          echo "realm=$${COTURN_REALM}"
+        } >> "$$conf"
+        exec turnserver -c "$$conf"
+    restart: unless-stopped
+
+volumes:
+  linkid_data:
+  caddy_data:
+  caddy_config:

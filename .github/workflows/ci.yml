@@ -1,0 +1,98 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  # Detects whether a PR touches anything that affects the built image. Used ONLY
+  # to skip the docker build-verification job on docs-only PRs. The hygiene,
+  # backend, and frontend jobs are deliberately NOT gated on this — they always
+  # run on every PR (hygiene must cover docs PRs too).
+  changes:
+    name: Detect relevant changes
+    runs-on: ubuntu-latest
+    outputs:
+      docker: ${{ steps.filter.outputs.docker }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          # On push events paths-filter has no base to diff against and reports
+          # every filter as changed, so the docker job still runs on push to main.
+          filters: |
+            docker:
+              - 'server/**'
+              - '.github/workflows/ci.yml'
+
+  backend:
+    name: Backend tests (pytest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: server/requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - run: pytest tests/
+
+  frontend:
+    name: Frontend build + tests (vitest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  docker:
+    name: Docker image builds
+    needs: changes
+    if: needs.changes.outputs.docker == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: server
+          push: false
+          build-args: |
+            LINKID_BUILD_VERSION=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  hygiene:
+    name: Secret hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: No tracked .env (only .env.example is allowed)
+        run: |
+          if git ls-files | grep -E '(^|/)\.env($|\.local$)' ; then
+            echo "::error::A non-example .env file is tracked — remove it before publishing." >&2
+            exit 1
+          fi
+      - name: No Telegram bot token committed
+        run: |
+          # python-telegram-bot tokens look like <digits>:AA<35+ url-safe chars>.
+          if git grep -nIE '[0-9]{8,12}:AA[0-9A-Za-z_-]{30,}' -- . ':!*.example' ; then
+            echo "::error::A Telegram bot token appears to be committed." >&2
+            exit 1
+          fi
+          echo "ok: no bot token found in tracked files"

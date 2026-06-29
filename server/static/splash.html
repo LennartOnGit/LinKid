@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+  <meta name="theme-color" content="#8F7BF0" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>LinKid</title>
+  <style>
+    html, body {
+      margin: 0; padding: 0; height: 100%;
+      background: #0F121A; color: #EEF2F8;
+      font-family: -apple-system, "SF Pro Text", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+    }
+    body {
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 24px;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .emoji { font-size: 96px; line-height: 1; }
+    .msg { font-size: 18px; color: #9FB0C4; display: inline-flex; align-items: baseline; gap: 6px; }
+    .dots { display: inline-flex; gap: 4px; align-items: center; }
+    .dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: #8F7BF0; animation: blink 1.4s ease-in-out infinite;
+    }
+    .dot:nth-child(2) { animation-delay: 0.2s; }
+    .dot:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+    /* Aria-only label: read by screen readers, never rendered on the
+       pre-literate kiosk surface. */
+    .sr-only {
+      position: absolute; width: 1px; height: 1px;
+      margin: -1px; padding: 0; border: 0;
+      clip: rect(0 0 0 0); clip-path: inset(50%);
+      overflow: hidden; white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="emoji" aria-hidden="true">📶</div>
+  <div class="msg" role="status" aria-live="polite">
+    <span class="sr-only">Connecting</span>
+    <span class="dots" aria-hidden="true"><span class="dot"></span><span class="dot"></span><span class="dot"></span></span>
+  </div>
+  <script>
+    // The browser still thinks the URL is the original /call?role=...&token=...
+    // so a plain location.reload() re-asks for /call. The SW will let it
+    // through if the network is up now, or serve the splash again if not.
+    let inFlight = false;
+    async function probe() {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const r = await fetch('/healthz', { cache: 'no-store' });
+        if (r.ok) {
+          location.reload();
+          return;
+        }
+      } catch {}
+      finally { inFlight = false; }
+    }
+    setInterval(probe, 2000);
+    window.addEventListener('online', probe);
+    // First probe immediately so a kid who taps the icon right after Wi-Fi
+    // has stabilised gets through with no visible delay.
+    probe();
+  </script>
+</body>
+</html>

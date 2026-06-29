@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PayloadContent</key>
+	<array>
+		<dict>
+			<key>App</key>
+			<dict>
+				<key>Identifier</key>
+				<string>com.apple.webapp</string>
+				<key>Options</key>
+				<dict>
+					<key>DisableAutoLock</key>
+					<false/>
+					<key>DisableDeviceRotation</key>
+					<true/>
+					<key>DisableRingerSwitch</key>
+					<false/>
+					<key>DisableSleepWakeButton</key>
+					<false/>
+					<key>DisableTouch</key>
+					<false/>
+					<key>DisableVolumeButtons</key>
+					<false/>
+					<key>EnableAssistiveTouch</key>
+					<false/>
+					<key>EnableInvertColors</key>
+					<false/>
+					<key>EnableMonoAudio</key>
+					<false/>
+					<key>EnableSpeakSelection</key>
+					<false/>
+					<key>EnableVoiceOver</key>
+					<false/>
+					<key>EnableZoom</key>
+					<false/>
+				</dict>
+				<key>UserEnabledOptions</key>
+				<dict>
+					<key>AssistiveTouch</key>
+					<false/>
+					<key>InvertColors</key>
+					<false/>
+					<key>VoiceOver</key>
+					<false/>
+					<key>Zoom</key>
+					<false/>
+				</dict>
+			</dict>
+			<key>PayloadDescription</key>
+			<string>Locks the device to the LinKid kiosk Web Clip (Single App Mode).</string>
+			<key>PayloadDisplayName</key>
+			<string>LinKid App Lock</string>
+			<key>PayloadIdentifier</key>
+			<string>com.linkid.kiosk.applock.AAC43616-3043-4E5E-A2D5-4CFF5D3DA48C</string>
+			<key>PayloadType</key>
+			<string>com.apple.app.lock</string>
+			<key>PayloadUUID</key>
+			<string>AAC43616-3043-4E5E-A2D5-4CFF5D3DA48C</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+		</dict>
+		<dict>
+			<key>NotificationSettings</key>
+			<array>
+				<dict>
+					<key>AlertType</key>
+					<integer>2</integer>
+					<key>BadgesEnabled</key>
+					<true/>
+					<key>BundleIdentifier</key>
+					<string>com.apple.webapp</string>
+					<key>CriticalAlertEnabled</key>
+					<true/>
+					<key>GroupingType</key>
+					<integer>0</integer>
+					<key>NotificationsEnabled</key>
+					<true/>
+					<key>PreviewType</key>
+					<integer>0</integer>
+					<key>ShowInLockScreen</key>
+					<true/>
+					<key>ShowInNotificationCenter</key>
+					<true/>
+					<key>SoundsEnabled</key>
+					<true/>
+				</dict>
+			</array>
+			<key>PayloadDescription</key>
+			<string>Forces lock-screen banners + sound for the LinKid Web Clip. Note: in Single App Mode, iOS suppresses notifications from the locked app by design (radar #35539728). Critical Alerts (which would bypass) are not available to Web Push. This payload is kept for completeness; effective notifications under App Lock require switching to Path A (restrictions-only).</string>
+			<key>PayloadDisplayName</key>
+			<string>LinKid Notifications</string>
+			<key>PayloadIdentifier</key>
+			<string>com.linkid.kiosk.notifications.4E61B6DE-6473-4DF8-8B8F-0BF09175A555</string>
+			<key>PayloadType</key>
+			<string>com.apple.notificationsettings</string>
+			<key>PayloadUUID</key>
+			<string>4E61B6DE-6473-4DF8-8B8F-0BF09175A555</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+		</dict>
+	</array>
+	<key>PayloadDescription</key>
+	<string>Locks the device into Single App Mode targeting com.apple.webapp (the LinKid Web Clip). Install AFTER path-b-base.mobileconfig — iOS needs the Web Clip's bundle to be fully registered before App Lock can resolve com.apple.webapp.</string>
+	<key>PayloadDisplayName</key>
+	<string>LinKid Kiosk — Path B App Lock</string>
+	<key>PayloadIdentifier</key>
+	<string>com.linkid.kiosk.path-b-applock</string>
+	<key>PayloadRemovalDisallowed</key>
+	<false/>
+	<key>PayloadType</key>
+	<string>Configuration</string>
+	<key>PayloadUUID</key>
+	<string>4B7A88F0-1D9E-4C3A-9F12-6E8D52A4B0C7</string>
+	<key>PayloadVersion</key>
+	<integer>1</integer>
+</dict>
+</plist>

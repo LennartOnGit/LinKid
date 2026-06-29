@@ -1,0 +1,22 @@
+# Optional override to RUN a prebuilt LinKid image from GHCR instead of building
+# the app image locally from the Dockerfile. Handy on hosts where you'd rather
+# not install the build toolchain, or to pin a released version.
+#
+# Usage:
+#   # pick a tag: latest, a release tag (e.g. v1.0.0), or a commit SHA
+#   docker compose -f docker-compose.yml -f docker-compose.ghcr.yml.example up -d
+#
+# Notes:
+#   - Replace <owner> with the GitHub owner/org that published the image
+#     (the .github/workflows/publish.yml workflow pushes to ghcr.io/<owner>/linkid).
+#   - When both `build` and `image` are present for a service, Compose uses
+#     `image` and ignores `build`, so this override turns the build off without
+#     touching docker-compose.yml.
+#   - caddy and coturn are unchanged (they already use upstream images).
+
+services:
+  app:
+    # `:latest` tracks the most recently published release image and is a
+    # convenient default. For production / reproducible deploys, pin a specific version tag
+    # (e.g. `:v1.0.0`) instead so redeploys can't silently pull a newer image.
+    image: ghcr.io/<owner>/linkid:latest

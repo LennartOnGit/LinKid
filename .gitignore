@@ -1,0 +1,71 @@
+# --- Secrets ---
+.env
+*.env.local
+*.env
+
+# Mobileconfig copies populated with real values. The two committed templates
+# (profiles/path-a-restrictions.mobileconfig, profiles/path-b-applock.mobileconfig)
+# ship with placeholders only. Convention: name your populated copies
+# `*.local.mobileconfig` or place them under `profiles/local/` — both are
+# gitignored below so a real Wi-Fi password / AUTH_TOKEN can never accidentally
+# get committed.
+*.local.mobileconfig
+profiles/local/
+
+# --- Python ---
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# --- Runtime data ---
+server/data/
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+
+# --- Build / packaging artifacts ---
+*.tar.gz
+*.zip
+dist/
+build/
+*.egg-info/
+
+# --- Front-end build (esbuild) ---
+# The bundle is generated from static/*.jsx by `npm run build` (and by the
+# Docker web build stage). Source jsx + vendored React are committed; the
+# built output is not.
+node_modules/
+server/static/app.bundle.js
+server/static/app.bundle.js.map
+
+# --- Mac / Windows / Linux noise ---
+.DS_Store
+._*
+Thumbs.db
+desktop.ini
+
+# --- IDE / editor ---
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# --- Claude Code workspace ---
+.claude/
+
+# --- Operator-only material (deploy scripts, internal notes) ---
+.internal/
+
+# --- Local docker-compose overrides ---
+docker-compose.override.yml
+server/docker-compose.override.yml
+
+# --- Social Media ---
+.article/

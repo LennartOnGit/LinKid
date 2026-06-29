@@ -1,0 +1,24 @@
+# LinKid HTTP vhost (port 80).
+#
+# Purpose: serve Let's Encrypt HTTP-01 challenges and 301-redirect everything
+# else to HTTPS. Pair with linkid-ssl.conf.example for the TLS termination.
+#
+# Replace __PUBLIC_HOSTNAME__ with your hostname before enabling.
+
+<VirtualHost *:80>
+    ServerName __PUBLIC_HOSTNAME__
+
+    Alias "/.well-known/acme-challenge/" "/var/www/letsencrypt/.well-known/acme-challenge/"
+    <Directory "/var/www/letsencrypt/.well-known/acme-challenge/">
+        Options None
+        AllowOverride None
+        Require all granted
+    </Directory>
+
+    RewriteEngine On
+    RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/
+    RewriteRule ^(.*)$ https://%{HTTP_HOST}$1 [R=301,L]
+
+    ErrorLog ${APACHE_LOG_DIR}/linkid_error.log
+    CustomLog ${APACHE_LOG_DIR}/linkid_access.log combined
+</VirtualHost>

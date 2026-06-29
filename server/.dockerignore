@@ -1,0 +1,27 @@
+# Keep secrets and non-runtime files out of the Docker build context so they
+# can never be sent to the daemon or baked into an image layer.
+.env
+*.env
+!.env.example
+.venv/
+venv/
+tests/
+pytest.ini
+requirements-dev.txt
+
+# VCS / tooling / caches
+.git/
+.gitignore
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node (the web stage installs fresh from the lockfile)
+node_modules/
+# Front-end tests — dev/CI only; never shipped or served from /static.
+static/__tests__/
+
+# Local profile artifacts (never belong in an image)
+*.local.mobileconfig
